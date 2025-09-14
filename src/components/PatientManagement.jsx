@@ -158,90 +158,100 @@ const PatientManagement = () => {
     };
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    const formData = new FormData(e.target);
-    const patientData = {
-      name: formData.get("name"),
-      age: parseInt(formData.get("age")),
-      gender: formData.get("gender"),
-      symptoms: formData.get("symptoms"),
-      diagnosis: formData.get("diagnosis"),
-    };
+const handleSubmit = async (e) => {
+  e.preventDefault();
+  const formData = new FormData(e.target);
+  const patientData = {
+    name: formData.get('name'),
+    age: parseInt(formData.get('age')),
+    gender: formData.get('gender'),
+    symptoms: formData.get('symptoms'),
+    diagnosis: formData.get('diagnosis')
+  };
+  
+  if (!patientData.name || !patientData.age || !patientData.gender) {
+    showAlert('Please fill in all required patient details', 'danger');
+    return;
+  }
 
-    if (!patientData.name || !patientData.age || !patientData.gender) {
-      showAlert("Please fill in all required patient details", "danger");
-      return;
+  try {
+    // 1. Save patient details
+    const { data: patient, error: patientError } = await supabase
+      .from('patients')
+      .insert([patientData])
+      .select()
+      .single();
+
+    if (patientError) throw patientError;
+
+    // 2. Save prescription items and update drug stocks
+    if (currentPrescription.length > 0) {
+      for (const item of currentPrescription) {
+        // First, get the current drug stock
+        const { data: drug, error: drugError } = await supabase
+          .from('drugs')
+          .select('stock')
+          .eq('id', item.drugId)
+          .single();
+
+        if (drugError) throw drugError;
+
+        // Save prescription item
+        const { error: prescriptionError } = await supabase
+          .from('prescriptions')
+          .insert({
+            patient_id: patient.id,
+            drug_id: item.drugId,
+            frequency: item.frequency,
+            days: item.days,
+            quantity_per_time: item.quantityPerTime,
+            total_quantity: item.totalQuantity,
+            instructions: item.instructions
+          });
+
+        if (prescriptionError) throw prescriptionError;
+
+        // Update drug stock - FIXED: Get current stock first
+        const newStock = drug.stock - item.totalQuantity;
+        const { error: updateError } = await supabase
+          .from('drugs')
+          .update({ stock: newStock })
+          .eq('id', item.drugId);
+
+        if (updateError) throw updateError;
+      }
     }
 
-    try {
-      // 1. Save patient details
-      const { data: patient, error: patientError } = await supabase
-        .from("patients")
-        .insert([patientData])
-        .select()
-        .single();
-
-      if (patientError) throw patientError;
-
-      // 2. Save prescription items and update drug stocks
-      if (currentPrescription.length > 0) {
-        for (const item of currentPrescription) {
-          // Save prescription item
-          const { error: prescriptionError } = await supabase
-            .from("prescriptions")
-            .insert({
-              patient_id: patient.id,
-              drug_id: item.drugId,
-              frequency: item.frequency,
-              days: item.days,
-              quantity_per_time: item.quantityPerTime,
-              total_quantity: item.totalQuantity,
-              instructions: item.instructions,
-            });
-
-          if (prescriptionError) throw prescriptionError;
-
-          // Update drug stock - FIXED: Use decrement instead of set
-          const { error: updateError } = await supabase
-            .from("drugs")
-            .update({ stock: drug.stock - item.totalQuantity })
-            .eq("id", item.drugId);
-
-          if (updateError) throw updateError;
-        }
-      }
-
-      // 3. Save billing information
-      const totals = calculateTotal();
-      const { error: billingError } = await supabase.from("bills").insert({
+    // 3. Save billing information
+    const totals = calculateTotal();
+    const { error: billingError } = await supabase
+      .from('bills')
+      .insert({
         patient_id: patient.id,
         drugs_total: totals.drugsTotal,
         consultation_fee: totals.consultationFee,
-        grand_total: totals.grandTotal,
+        grand_total: totals.grandTotal
       });
 
-      if (billingError) throw billingError;
+    if (billingError) throw billingError;
 
-      showAlert("Patient record saved successfully!", "success");
+    showAlert('Patient record saved successfully!', 'success');
+    
+    // Reset form
+    e.target.reset();
+    setCurrentPrescription([]);
+    setSearchTerm('');
+    setSelectedDrug('');
+    
+    // Reload patients list and drugs (to refresh stock)
+    fetchPatients();
+    fetchDrugs();
 
-      // Reset form
-      e.target.reset();
-      setCurrentPrescription([]);
-      setSearchTerm("");
-      setSelectedDrug("");
-
-      // Reload patients list and drugs (to refresh stock)
-      fetchPatients();
-      fetchDrugs();
-    } catch (error) {
-      console.error("Error saving patient record:", error);
-      showAlert(
-        "Error saving patient record. Please check console for details.",
-        "danger"
-      );
-    }
-  };
+  } catch (error) {
+    console.error('Error saving patient record:', error);
+    showAlert('Error saving patient record. Please check console for details.', 'danger');
+  }
+};
 
   const getFrequencyText = (frequency) => {
     switch (frequency) {
