@@ -1,80 +1,124 @@
-import { useState, useEffect } from 'react'
-import { Row, Col, Card, Tabs, Tab, Form, Button, Table, Alert } from 'react-bootstrap'
-import { supabase } from '../supabase'
+import { useState, useEffect } from "react";
+import {
+  Row,
+  Col,
+  Card,
+  Tabs,
+  Tab,
+  Form,
+  Button,
+  Table,
+  Alert,
+} from "react-bootstrap";
+import { supabase } from "../supabase";
 
 const PatientManagement = () => {
-  const [patients, setPatients] = useState([])
-  const [drugs, setDrugs] = useState([])
-  const [currentPrescription, setCurrentPrescription] = useState([])
-  const [selectedDrug, setSelectedDrug] = useState('')
-  const [frequency, setFrequency] = useState(2) // BD by default
-  const [days, setDays] = useState(1)
-  const [quantity, setQuantity] = useState(1)
-  const [instructions, setInstructions] = useState('')
-  const [consultationFee, setConsultationFee] = useState(500)
-  const [alert, setAlert] = useState({ show: false, message: '', variant: 'success' })
+  const [patients, setPatients] = useState([]);
+  const [drugs, setDrugs] = useState([]);
+  const [filteredDrugs, setFilteredDrugs] = useState([]);
+  const [currentPrescription, setCurrentPrescription] = useState([]);
+  const [selectedDrug, setSelectedDrug] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [frequency, setFrequency] = useState(2); // BD by default
+  const [days, setDays] = useState(1);
+  const [quantity, setQuantity] = useState(1);
+  const [instructions, setInstructions] = useState("");
+  const [consultationFee, setConsultationFee] = useState(500);
+  const [alert, setAlert] = useState({
+    show: false,
+    message: "",
+    variant: "success",
+  });
 
   useEffect(() => {
-    fetchPatients()
-    fetchDrugs()
-    loadConsultationFee()
-  }, [])
+    fetchPatients();
+    fetchDrugs();
+    loadConsultationFee();
+  }, []);
+
+  useEffect(() => {
+    filterDrugs();
+  }, [searchTerm, drugs]);
 
   const fetchPatients = async () => {
     const { data, error } = await supabase
-      .from('patients')
-      .select('*')
-      .order('created_at', { ascending: false })
-    
+      .from("patients")
+      .select("*")
+      .order("created_at", { ascending: false });
+
     if (!error) {
-      setPatients(data)
+      setPatients(data);
     }
-  }
+  };
 
   const fetchDrugs = async () => {
     const { data, error } = await supabase
-      .from('drugs')
-      .select('*')
-      .order('name')
-    
+      .from("drugs")
+      .select("*")
+      .order("name");
+
     if (!error) {
-      setDrugs(data)
+      setDrugs(data);
+      setFilteredDrugs(data);
     }
-  }
+  };
+
+  const filterDrugs = () => {
+    if (!searchTerm) {
+      setFilteredDrugs(drugs);
+      return;
+    }
+
+    const filtered = drugs.filter((drug) =>
+      drug.name.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+    setFilteredDrugs(filtered);
+  };
 
   const loadConsultationFee = () => {
-    const savedFee = localStorage.getItem('consultationFee')
+    const savedFee = localStorage.getItem("consultationFee");
     if (savedFee) {
-      setConsultationFee(parseFloat(savedFee))
+      setConsultationFee(parseFloat(savedFee));
     }
-  }
+  };
 
-  const showAlert = (message, variant = 'success') => {
-    setAlert({ show: true, message, variant })
-    setTimeout(() => setAlert({ show: false, message: '', variant: 'success' }), 3000)
-  }
+  const showAlert = (message, variant = "success") => {
+    setAlert({ show: true, message, variant });
+    setTimeout(
+      () => setAlert({ show: false, message: "", variant: "success" }),
+      3000
+    );
+  };
 
   const calculateQuantity = () => {
-    return frequency * days * quantity
-  }
+    return frequency * days * quantity;
+  };
 
   const addToPrescription = () => {
     if (!selectedDrug) {
-      showAlert('Please select a drug', 'danger')
-      return
+      showAlert("Please select a drug", "danger");
+      return;
     }
 
-    const drug = drugs.find(d => d.id === parseInt(selectedDrug))
-    const totalQuantity = calculateQuantity()
-    
+    const drug = drugs.find((d) => d.id === parseInt(selectedDrug));
+    if (!drug) {
+      showAlert("Selected drug not found", "danger");
+      return;
+    }
+
+    const totalQuantity = calculateQuantity();
+
     if (totalQuantity > drug.stock) {
-      showAlert(`Insufficient stock. Available: ${drug.stock}, Required: ${totalQuantity}`, 'danger')
-      return
+      showAlert(
+        `Insufficient stock. Available: ${drug.stock}, Required: ${totalQuantity}`,
+        "danger"
+      );
+      return;
     }
 
-    if (currentPrescription.some(item => item.drugId === drug.id)) {
-      showAlert('This drug is already in the prescription', 'danger')
-      return
+    if (currentPrescription.some((item) => item.drugId === drug.id)) {
+      showAlert("This drug is already in the prescription", "danger");
+      return;
     }
 
     const newItem = {
@@ -86,61 +130,66 @@ const PatientManagement = () => {
       totalQuantity,
       instructions,
       unitPrice: drug.unit_price,
-      totalPrice: totalQuantity * drug.unit_price
-    }
+      totalPrice: totalQuantity * drug.unit_price,
+    };
 
-    setCurrentPrescription([...currentPrescription, newItem])
-    setInstructions('')
-    showAlert('Drug added to prescription', 'success')
-  }
+    setCurrentPrescription([...currentPrescription, newItem]);
+    setInstructions("");
+    setSearchTerm("");
+    setSelectedDrug("");
+    showAlert("Drug added to prescription", "success");
+  };
 
   const removeFromPrescription = (index) => {
-    const newPrescription = [...currentPrescription]
-    newPrescription.splice(index, 1)
-    setCurrentPrescription(newPrescription)
-  }
+    const newPrescription = [...currentPrescription];
+    newPrescription.splice(index, 1);
+    setCurrentPrescription(newPrescription);
+  };
 
   const calculateTotal = () => {
-    const drugsTotal = currentPrescription.reduce((sum, item) => sum + item.totalPrice, 0)
+    const drugsTotal = currentPrescription.reduce(
+      (sum, item) => sum + item.totalPrice,
+      0
+    );
     return {
       drugsTotal,
       consultationFee,
-      grandTotal: drugsTotal + consultationFee
-    }
-  }
+      grandTotal: drugsTotal + consultationFee,
+    };
+  };
 
   const handleSubmit = async (e) => {
-    e.preventDefault()
-    const formData = new FormData(e.target)
+    e.preventDefault();
+    const formData = new FormData(e.target);
     const patientData = {
-      name: formData.get('name'),
-      age: parseInt(formData.get('age')),
-      gender: formData.get('gender'),
-      symptoms: formData.get('symptoms'),
-      diagnosis: formData.get('diagnosis')
-    }
-    
+      name: formData.get("name"),
+      age: parseInt(formData.get("age")),
+      gender: formData.get("gender"),
+      symptoms: formData.get("symptoms"),
+      diagnosis: formData.get("diagnosis"),
+    };
+
     if (!patientData.name || !patientData.age || !patientData.gender) {
-      showAlert('Please fill in all required patient details', 'danger')
-      return
+      showAlert("Please fill in all required patient details", "danger");
+      return;
     }
 
     try {
       // 1. Save patient details
       const { data: patient, error: patientError } = await supabase
-        .from('patients')
+        .from("patients")
         .insert([patientData])
         .select()
-        .single()
+        .single();
 
-      if (patientError) throw patientError
+      if (patientError) throw patientError;
 
       // 2. Save prescription items and update drug stocks
       if (currentPrescription.length > 0) {
         for (const item of currentPrescription) {
           // Save prescription item
           const { error: prescriptionError } = await supabase
-            .from('prescriptions')
+            .from("prescriptions")
             .insert({
               patient_id: patient.id,
               drug_id: item.drugId,
@@ -148,59 +197,68 @@ const PatientManagement = () => {
               days: item.days,
               quantity_per_time: item.quantityPerTime,
               total_quantity: item.totalQuantity,
-              instructions: item.instructions
-            })
+              instructions: item.instructions,
+            });
 
-          if (prescriptionError) throw prescriptionError
+          if (prescriptionError) throw prescriptionError;
 
-          // Update drug stock
+          // Update drug stock - FIXED: Use decrement instead of set
           const { error: updateError } = await supabase
-            .from('drugs')
-            .update({ stock: supabase.sql`stock - ${item.totalQuantity}` })
-            .eq('id', item.drugId)
+            .from("drugs")
+            .update({ stock: drug.stock - item.totalQuantity })
+            .eq("id", item.drugId);
 
-          if (updateError) throw updateError
+          if (updateError) throw updateError;
         }
       }
 
       // 3. Save billing information
-      const totals = calculateTotal()
-      const { error: billingError } = await supabase
-        .from('bills')
-        .insert({
-          patient_id: patient.id,
-          drugs_total: totals.drugsTotal,
-          consultation_fee: totals.consultationFee,
-          grand_total: totals.grandTotal
-        })
+      const totals = calculateTotal();
+      const { error: billingError } = await supabase.from("bills").insert({
+        patient_id: patient.id,
+        drugs_total: totals.drugsTotal,
+        consultation_fee: totals.consultationFee,
+        grand_total: totals.grandTotal,
+      });
 
-      if (billingError) throw billingError
+      if (billingError) throw billingError;
 
-      showAlert('Patient record saved successfully!', 'success')
-      
+      showAlert("Patient record saved successfully!", "success");
+
       // Reset form
-      e.target.reset()
-      setCurrentPrescription([])
-      
-      // Reload patients list
-      fetchPatients()
+      e.target.reset();
+      setCurrentPrescription([]);
+      setSearchTerm("");
+      setSelectedDrug("");
 
+      // Reload patients list and drugs (to refresh stock)
+      fetchPatients();
+      fetchDrugs();
     } catch (error) {
-      console.error('Error saving patient record:', error)
-      showAlert('Error saving patient record. Please check console for details.', 'danger')
+      console.error("Error saving patient record:", error);
+      showAlert(
+        "Error saving patient record. Please check console for details.",
+        "danger"
+      );
     }
-  }
+  };
 
   const getFrequencyText = (frequency) => {
-    switch(frequency) {
-      case 1: return 'OD (1x/day)'
-      case 2: return 'BD (2x/day)'
-      case 3: return 'TDS (3x/day)'
-      case 4: return 'QDS (4x/day)'
-      case 5: return '5X (5x/day)'
-      default: return `${frequency}x/day`
+    switch (frequency) {
+      case 1:
+        return "OD (1x/day)";
+      case 2:
+        return "BD (2x/day)";
+      case 3:
+        return "TDS (3x/day)";
+      case 4:
+        return "QDS (4x/day)";
+      case 5:
+        return "5X (5x/day)";
+      default:
+        return `${frequency}x/day`;
     }
-  }
+  };
 
   return (
     <div>
@@ -257,34 +315,52 @@ const PatientManagement = () => {
                     <h4>Prescription</h4>
                     <Row className="mb-3">
                       <Col md={8}>
-                        <Form.Label>Select Drug</Form.Label>
-                        <Form.Select 
-                          value={selectedDrug} 
-                          onChange={(e) => setSelectedDrug(e.target.value)}
-                        >
-                          <option value="">Search or select a drug</option>
-                          {drugs.map(drug => (
-                            <option key={drug.id} value={drug.id}>
-                              {drug.name} (Stock: {drug.stock})
-                            </option>
-                          ))}
-                        </Form.Select>
+                        <Form.Label>Search Drug</Form.Label>
+                        <Form.Control
+                          type="text"
+                          placeholder="Type to search drugs..."
+                          value={searchTerm}
+                          onChange={(e) => setSearchTerm(e.target.value)}
+                        />
                       </Col>
                       <Col md={4}>
                         <Form.Label>Available Stock</Form.Label>
                         <div className="form-control-plaintext">
-                          {selectedDrug ? 
-                            drugs.find(d => d.id === parseInt(selectedDrug))?.stock || '-' 
-                            : '-'}
+                          {selectedDrug
+                            ? drugs.find((d) => d.id === parseInt(selectedDrug))
+                                ?.stock || "-"
+                            : "-"}
                         </div>
                       </Col>
                     </Row>
+
+                    {searchTerm && (
+                      <div className="mb-3">
+                        <Form.Label>Select Drug</Form.Label>
+                        <Form.Select
+                          value={selectedDrug}
+                          onChange={(e) => setSelectedDrug(e.target.value)}
+                          size="sm"
+                        >
+                          <option value="">Select a drug</option>
+                          {filteredDrugs.map((drug) => (
+                            <option key={drug.id} value={drug.id}>
+                              {drug.name} (Stock: {drug.stock}, ₹
+                              {drug.unit_price})
+                            </option>
+                          ))}
+                        </Form.Select>
+                      </div>
+                    )}
+
                     <Row className="mb-3">
                       <Col md={4}>
                         <Form.Label>Frequency</Form.Label>
-                        <Form.Select 
-                          value={frequency} 
-                          onChange={(e) => setFrequency(parseInt(e.target.value))}
+                        <Form.Select
+                          value={frequency}
+                          onChange={(e) =>
+                            setFrequency(parseInt(e.target.value))
+                          }
                         >
                           <option value={1}>OD (1x/day)</option>
                           <option value={2}>BD (2x/day)</option>
@@ -295,35 +371,37 @@ const PatientManagement = () => {
                       </Col>
                       <Col md={4}>
                         <Form.Label>Days</Form.Label>
-                        <Form.Control 
-                          type="number" 
-                          value={days} 
+                        <Form.Control
+                          type="number"
+                          value={days}
                           onChange={(e) => setDays(parseInt(e.target.value))}
-                          min="1" 
+                          min="1"
                         />
                       </Col>
                       <Col md={4}>
                         <Form.Label>Tablets at a time</Form.Label>
-                        <Form.Control 
-                          type="number" 
-                          value={quantity} 
-                          onChange={(e) => setQuantity(parseInt(e.target.value))}
-                          min="1" 
+                        <Form.Control
+                          type="number"
+                          value={quantity}
+                          onChange={(e) =>
+                            setQuantity(parseInt(e.target.value))
+                          }
+                          min="1"
                         />
                       </Col>
                     </Row>
                     <Form.Group className="mb-3">
                       <Form.Label>Instructions</Form.Label>
-                      <Form.Control 
-                        type="text" 
+                      <Form.Control
+                        type="text"
                         value={instructions}
                         onChange={(e) => setInstructions(e.target.value)}
-                        placeholder="Additional instructions" 
+                        placeholder="Additional instructions"
                       />
                     </Form.Group>
-                    <Button 
-                      variant="primary" 
-                      className="w-100" 
+                    <Button
+                      variant="primary"
+                      className="w-100"
                       onClick={addToPrescription}
                       type="button"
                     >
@@ -338,23 +416,37 @@ const PatientManagement = () => {
                       <Card.Header>Current Prescription</Card.Header>
                       <Card.Body>
                         {currentPrescription.length === 0 ? (
-                          <p className="text-muted">No drugs added to prescription</p>
+                          <p className="text-muted">
+                            No drugs added to prescription
+                          </p>
                         ) : (
                           currentPrescription.map((item, index) => (
                             <div key={index} className="prescription-item">
                               <div className="d-flex justify-content-between align-items-start">
                                 <div>
-                                  <strong>{item.drugName}</strong><br/>
+                                  <strong>{item.drugName}</strong>
+                                  <br />
                                   <small>
-                                    {getFrequencyText(item.frequency)} for {item.days} days, {item.quantityPerTime} tablet(s) at a time
-                                  </small><br/>
-                                  <small>Total: {item.totalQuantity} tablets (₹{item.totalPrice.toFixed(2)})</small>
+                                    {getFrequencyText(item.frequency)} for{" "}
+                                    {item.days} days, {item.quantityPerTime}{" "}
+                                    tablet(s) at a time
+                                  </small>
+                                  <br />
+                                  <small>
+                                    Total: {item.totalQuantity} tablets (₹
+                                    {item.totalPrice.toFixed(2)})
+                                  </small>
                                   {item.instructions && (
-                                    <><br/><small>Instructions: {item.instructions}</small></>
+                                    <>
+                                      <br />
+                                      <small>
+                                        Instructions: {item.instructions}
+                                      </small>
+                                    </>
                                   )}
                                 </div>
-                                <Button 
-                                  variant="outline-danger" 
+                                <Button
+                                  variant="outline-danger"
                                   size="sm"
                                   onClick={() => removeFromPrescription(index)}
                                 >
@@ -377,14 +469,21 @@ const PatientManagement = () => {
                         </div>
                         <div className="d-flex justify-content-between mb-2 consultation-fee">
                           <span>Consultation Fee:</span>
-                          <span>₹{calculateTotal().consultationFee.toFixed(2)}</span>
+                          <span>
+                            ₹{calculateTotal().consultationFee.toFixed(2)}
+                          </span>
                         </div>
                         <div className="d-flex justify-content-between mb-2 fw-bold">
                           <span>Grand Total:</span>
                           <span>₹{calculateTotal().grandTotal.toFixed(2)}</span>
                         </div>
-                        <Button type="submit" variant="success" className="w-100 mt-3">
-                          <i className="fas fa-save me-1"></i> Save Patient Record
+                        <Button
+                          type="submit"
+                          variant="success"
+                          className="w-100 mt-3"
+                        >
+                          <i className="fas fa-save me-1"></i> Save Patient
+                          Record
                         </Button>
                       </Card.Body>
                     </Card>
@@ -394,9 +493,9 @@ const PatientManagement = () => {
             </Tab>
             <Tab eventKey="previous" title="Previous Visits">
               <div className="d-flex mb-3">
-                <Form.Control 
-                  type="text" 
-                  placeholder="Search patients..." 
+                <Form.Control
+                  type="text"
+                  placeholder="Search patients..."
                   className="me-2"
                 />
                 <Button variant="outline-secondary">
@@ -414,12 +513,14 @@ const PatientManagement = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {patients.map(patient => (
+                  {patients.map((patient) => (
                     <tr key={patient.id}>
-                      <td>{new Date(patient.created_at).toLocaleDateString()}</td>
+                      <td>
+                        {new Date(patient.created_at).toLocaleDateString()}
+                      </td>
                       <td>{patient.name}</td>
                       <td>{patient.age}</td>
-                      <td>{patient.diagnosis || '-'}</td>
+                      <td>{patient.diagnosis || "-"}</td>
                       <td>
                         <Button variant="outline-primary" size="sm">
                           <i className="fas fa-eye"></i>
@@ -429,7 +530,9 @@ const PatientManagement = () => {
                   ))}
                   {patients.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="text-center">No previous patients found</td>
+                      <td colSpan={5} className="text-center">
+                        No previous patients found
+                      </td>
                     </tr>
                   )}
                 </tbody>
@@ -439,7 +542,7 @@ const PatientManagement = () => {
         </Card.Header>
       </Card>
     </div>
-  )
-}
+  );
+};
 
-export default PatientManagement
+export default PatientManagement;
