@@ -9,7 +9,7 @@ const PatientManagement = () => {
   const [currentPrescription, setCurrentPrescription] = useState([])
   const [selectedDrug, setSelectedDrug] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
-  const [frequency, setFrequency] = useState(2) // BD by default
+  const [frequency, setFrequency] = useState('BD') // BD by default
   const [days, setDays] = useState(1)
   const [quantity, setQuantity] = useState(1)
   const [dose, setDose] = useState(1) // Default to whole tablet
@@ -75,16 +75,27 @@ const PatientManagement = () => {
   }
 
   // Calculate quantity based on dose - FIXED: Single function
-  const calculateQuantity = () => {
-    // Calculate total tablets needed (dose is already numeric)
-    const totalTablets = frequency * days * quantity * dose
-    
-    // Round to 2 decimal places for display, but keep precise for calculation
-    return {
-      totalTablets: Math.round(totalTablets * 100) / 100,
-      doseMultiplier: dose // Just return the numeric dose value
-    }
-  }
+  // Calculate quantity based on dose - FIXED for text frequencies
+const calculateQuantity = () => {
+  // Convert frequency text to numeric multiplier
+  const frequencyMultipliers = {
+    'OD': 1,
+    'BD': 2, 
+    'TDS': 3,
+    'QDS': 4,
+    '5X': 5
+  };
+  
+  const frequencyMultiplier = frequencyMultipliers[frequency] || 1;
+  
+  // Calculate total tablets needed
+  const totalTablets = frequencyMultiplier * days * quantity * dose;
+  
+  return {
+    totalTablets: Math.round(totalTablets * 100) / 100,
+    doseMultiplier: dose
+  };
+};
 
   const addToPrescription = () => {
     if (!selectedDrug) {
@@ -293,16 +304,16 @@ const PatientManagement = () => {
     }
   }
 
-  const getFrequencyText = (frequency) => {
-    switch(frequency) {
-      case 1: return 'OD (1x/day)'
-      case 2: return 'BD (2x/day)'
-      case 3: return 'TDS (3x/day)'
-      case 4: return 'QDS (4x/day)'
-      case 5: return '5X (5x/day)'
-      default: return `${frequency}x/day`
-    }
-  }
+const getFrequencyText = (freq) => {
+  const frequencyMap = {
+    'OD': 'OD (1x/day)',
+    'BD': 'BD (2x/day)', 
+    'TDS': 'TDS (3x/day)',
+    'QDS': 'QDS (4x/day)',
+    '5X': '5X (5x/day)'
+  };
+  return frequencyMap[freq] || freq;
+};
 
   const getDoseText = (doseValue) => {
     switch(doseValue) {
@@ -412,14 +423,14 @@ const PatientManagement = () => {
                       <Col md={3}>
                         <Form.Label>Frequency</Form.Label>
                         <Form.Select 
-                          value={frequency} 
-                          onChange={(e) => setFrequency(parseInt(e.target.value))}
-                        >
-                          <option value={1}>OD (1x/day)</option>
-                          <option value={2}>BD (2x/day)</option>
-                          <option value={3}>TDS (3x/day)</option>
-                          <option value={4}>QDS (4x/day)</option>
-                          <option value={5}>5X (5x/day)</option>
+                           value={frequency} 
+  onChange={(e) => setFrequency(e.target.value)} // No parseInt - keep as text
+>
+  <option value="OD">OD (1x/day)</option>
+  <option value="BD">BD (2x/day)</option>
+  <option value="TDS">TDS (3x/day)</option>
+  <option value="QDS">QDS (4x/day)</option>
+  <option value="5X">5X (5x/day)</option>
                         </Form.Select>
                       </Col>
                       <Col md={2}>
