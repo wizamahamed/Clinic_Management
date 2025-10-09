@@ -130,7 +130,8 @@ const PatientManagement = () => {
       totalQuantity: totalTablets,
       instructions,
       unitPrice: drug.unit_price,
-      totalPrice: totalTablets * drug.unit_price
+      totalPrice: totalTablets * drug.unit_price,
+      currentStock: drug.stock // Store current stock for reference
     }
 
     setCurrentPrescription([...currentPrescription, newItem])
@@ -171,6 +172,12 @@ const PatientManagement = () => {
       return
     }
 
+    if (currentPrescription.length === 0) {
+      if (!confirm('No drugs added to prescription. Continue anyway?')) {
+        return
+      }
+    }
+
     try {
       // 1. Save patient details
       const { data: patient, error: patientError } = await supabase
@@ -181,17 +188,32 @@ const PatientManagement = () => {
 
       if (patientError) throw patientError
 
+      console.log('Patient saved:', patient.id)
+
       // 2. Save prescription items and update drug stocks
       if (currentPrescription.length > 0) {
         for (const item of currentPrescription) {
-          // First, get the current drug stock
-          const { data: drug, error: drugError } = await supabase
+          console.log('Processing prescription item:', item)
+
+          // First, get the current drug to verify stock
+          const { data: currentDrug, error: drugError } = await supabase
             .from('drugs')
-            .select('stock')
+            .select('*')
             .eq('id', item.drugId)
             .single()
 
-          if (drugError) throw drugError
+          if (drugError) {
+            console.error('Error fetching drug:', drugError)
+            throw drugError
+          }
+
+          console.log('Current drug stock:', currentDrug.stock)
+          console.log('Quantity to deduct:', item.totalQuantity)
+
+          // Check stock again before proceeding
+          if (item.totalQuantity > currentDrug.stock) {
+            throw new Error(`Insufficient stock for ${item.drugName}. Available: ${currentDrug.stock}, Required: ${item.totalQuantity}`)
+          }
 
           // Save prescription item
           const { error: prescriptionError } = await supabase
@@ -207,16 +229,28 @@ const PatientManagement = () => {
               instructions: item.instructions
             })
 
-          if (prescriptionError) throw prescriptionError
+          if (prescriptionError) {
+            console.error('Error saving prescription:', prescriptionError)
+            throw prescriptionError
+          }
 
-          // Update drug stock
-          const newStock = drug.stock - item.totalQuantity
+          console.log('Prescription saved for drug:', item.drugName)
+
+          // Update drug stock - FIXED: Use proper decrement
+          const newStock = currentDrug.stock - item.totalQuantity
+          console.log('Updating stock from', currentDrug.stock, 'to', newStock)
+
           const { error: updateError } = await supabase
             .from('drugs')
             .update({ stock: newStock })
             .eq('id', item.drugId)
 
-          if (updateError) throw updateError
+          if (updateError) {
+            console.error('Error updating stock:', updateError)
+            throw updateError
+          }
+
+          console.log('Stock updated successfully for:', item.drugName)
         }
       }
 
@@ -231,9 +265,14 @@ const PatientManagement = () => {
           grand_total: totals.grandTotal
         })
 
-      if (billingError) throw billingError
+      if (billingError) {
+        console.error('Error saving bill:', billingError)
+        throw billingError
+      }
 
-      showAlert('Patient record saved successfully!', 'success')
+      console.log('Bill saved successfully')
+
+      showAlert('Patient record saved successfully! Stock updated.', 'success')
       
       // Reset form
       e.target.reset()
@@ -243,12 +282,14 @@ const PatientManagement = () => {
       setDose('1') // Reset to default dose
       
       // Reload patients list and drugs (to refresh stock)
-      fetchPatients()
-      fetchDrugs()
+      await fetchPatients()
+      await fetchDrugs() // This will refresh the drug list with updated stock
+
+      console.log('Form reset and data reloaded')
 
     } catch (error) {
       console.error('Error saving patient record:', error)
-      showAlert('Error saving patient record. Please check console for details.', 'danger')
+      showAlert(`Error: ${error.message}`, 'danger')
     }
   }
 
@@ -438,7 +479,10 @@ const PatientManagement = () => {
                 <Row>
                   <Col md={6}>
                     <Card>
-                      <Card.Header>Current Prescription</Card.Header>
+                      <Card.Header>
+                        Current Prescription 
+                        {currentPrescription.length > 0 && ` (${currentPrescription.length} items)`}
+                      </Card.Header>
                       <Card.Body>
                         {currentPrescription.length === 0 ? (
                           <p className="text-muted">No drugs added to prescription</p>
@@ -451,7 +495,8 @@ const PatientManagement = () => {
                                   <small>
                                     {getFrequencyText(item.frequency)} for {item.days} days, {item.quantityPerTime} {getDoseText(item.dose)} at a time
                                   </small><br/>
-                                  <small>Total: {item.totalQuantity} tablets (Rs.{item.totalPrice.toFixed(2)})</small>
+                                  <small>Total: {item.totalQuantity} tablets (Rs.{item.totalPrice.toFixed(2)})</small><br/>
+                                  <small className="text-info">Stock will reduce by: {item.totalQuantity} tablets</small>
                                   {item.instructions && (
                                     <><br/><small>Instructions: {item.instructions}</small></>
                                   )}
@@ -487,7 +532,7 @@ const PatientManagement = () => {
                           <span>Rs.{calculateTotal().grandTotal.toFixed(2)}</span>
                         </div>
                         <Button type="submit" variant="success" className="w-100 mt-3">
-                          <i className="fas fa-save me-1"></i> Save Patient Record
+                          <i className="fas fa-save me-1"></i> Save Patient Record & Update Stock
                         </Button>
                       </Card.Body>
                     </Card>
