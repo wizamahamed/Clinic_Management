@@ -12,7 +12,7 @@ const PatientManagement = () => {
   const [frequency, setFrequency] = useState(2) // BD by default
   const [days, setDays] = useState(1)
   const [quantity, setQuantity] = useState(1)
-  const [dose, setDose] = useState('1') // Default to whole tablet
+  const [dose, setDose] = useState(1) // Default to whole tablet
   const [instructions, setInstructions] = useState('')
   const [consultationFee, setConsultationFee] = useState(500)
   const [alert, setAlert] = useState({ show: false, message: '', variant: 'success' })
@@ -75,14 +75,16 @@ const PatientManagement = () => {
   }
 
   // Calculate quantity based on dose
-  const calculateQuantity = () => {
-    // Convert dose fraction to decimal
-    const doseMultiplier = {
-      '1': 1,      // Whole tablet
-      '1/2': 0.5,  // Half tablet
-      '1/4': 0.25, // Quarter tablet
-      '3/4': 0.75  // Three-quarter tablet
-    }[dose]
+ const calculateQuantity = () => {
+  // Calculate total tablets needed (dose is already numeric)
+  const totalTablets = frequency * days * quantity * dose
+  
+  // Round to 2 decimal places for display, but keep precise for calculation
+  return {
+    totalTablets: Math.round(totalTablets * 100) / 100,
+    doseMultiplier: dose // Just return the numeric dose value
+  }
+}
 
     // Calculate total tablets needed
     const totalTablets = frequency * days * quantity * doseMultiplier
@@ -279,7 +281,7 @@ const PatientManagement = () => {
       setCurrentPrescription([])
       setSearchTerm('')
       setSelectedDrug('')
-      setDose('1') // Reset to default dose
+      setDose(1) // Reset to default dose
       
       // Reload patients list and drugs (to refresh stock)
       await fetchPatients()
@@ -304,15 +306,16 @@ const PatientManagement = () => {
     }
   }
 
-  const getDoseText = (dose) => {
-    switch(dose) {
-      case '1': return 'Whole tablet'
-      case '1/2': return 'Half tablet'
-      case '1/4': return 'Quarter tablet'
-      case '3/4': return 'Three-quarter tablet'
-      default: return dose
-    }
+  const getDoseText = (doseValue) => {
+  switch(doseValue) {
+    case 1: return 'Whole tablet'
+    case 0.5: return 'Half tablet'
+    case 0.25: return 'Quarter tablet'
+    case 0.75: return 'Three-quarter tablet'
+    default: return `${doseValue} tablet${doseValue !== 1 ? 's' : ''}`
   }
+}
+    
 
   return (
     <div>
@@ -441,13 +444,12 @@ const PatientManagement = () => {
                         <Form.Label>Dose</Form.Label>
                         <Form.Select 
                           value={dose} 
-                          onChange={(e) => setDose(e.target.value)}
-                        >
-                          <option value="1">Whole (1)</option>
-                          <option value="1/2">Half (1/2)</option>
-                          <option value="1/4">Quarter (1/4)</option>
-                          <option value="3/4">Three-quarter (3/4)</option>
-                        </Form.Select>
+  onChange={(e) => setDose(parseFloat(e.target.value))} // Convert to number
+>
+  <option value={1}>Whole (1)</option>
+  <option value={0.5}>Half (1/2)</option>
+  <option value={0.25}>Quarter (1/4)</option>
+  <option value={0.75}>Three-quarter (3/4)</option>
                       </Col>
                       <Col md={2}>
                         <Form.Label>Total</Form.Label>
