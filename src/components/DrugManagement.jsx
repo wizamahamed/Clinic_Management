@@ -134,7 +134,7 @@ const DrugManagement = () => {
                 <tr key={drug.id}>
                   <td>{drug.name}</td>
                   <td>{drug.stock}</td>
-                  <td>₹{drug.unit_price.toFixed(2)}</td>
+                  <td>Rs.{drug.unit_price.toFixed(2)}</td>
                   <td className={getStockStatusClass(drug.stock)}>
                     {getStockStatus(drug.stock)}
                   </td>
