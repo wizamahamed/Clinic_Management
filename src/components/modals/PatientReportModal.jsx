@@ -135,15 +135,15 @@ const PatientReportModal = ({ show, handleClose, patientId }) => {
                 <tbody>
                   <tr>
                     <td><strong>Drugs Total:</strong></td>
-                    <td>₹{bill.drugs_total.toFixed(2)}</td>
+                    <td>Rs.{bill.drugs_total.toFixed(2)}</td>
                   </tr>
                   <tr>
                     <td><strong>Consultation Fee:</strong></td>
-                    <td>₹{bill.consultation_fee.toFixed(2)}</td>
+                    <td>Rs.{bill.consultation_fee.toFixed(2)}</td>
                   </tr>
                   <tr className="fw-bold">
                     <td><strong>Grand Total:</strong></td>
-                    <td>₹{bill.grand_total.toFixed(2)}</td>
+                    <td>Rs.{bill.grand_total.toFixed(2)}</td>
                   </tr>
                 </tbody>
               </Table>
