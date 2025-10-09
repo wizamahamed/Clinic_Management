@@ -50,7 +50,7 @@ const AddDrugModal = ({ show, handleClose, onDrugAdded }) => {
             />
           </Form.Group>
           <Form.Group className="mb-3">
-            <Form.Label>Unit Price (₹) *</Form.Label>
+            <Form.Label>Unit Price (Rs.) *</Form.Label>
             <Form.Control 
               type="number" 
               step="0.01"
