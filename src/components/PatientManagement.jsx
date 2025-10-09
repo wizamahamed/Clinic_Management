@@ -357,7 +357,7 @@ const PatientManagement = () => {
                           <option value="">Select a drug</option>
                           {filteredDrugs.map(drug => (
                             <option key={drug.id} value={drug.id}>
-                              {drug.name} (Stock: {drug.stock}, ₹{drug.unit_price})
+                              {drug.name} (Stock: {drug.stock}, Rs.{drug.unit_price})
                             </option>
                           ))}
                         </Form.Select>
@@ -451,7 +451,7 @@ const PatientManagement = () => {
                                   <small>
                                     {getFrequencyText(item.frequency)} for {item.days} days, {item.quantityPerTime} {getDoseText(item.dose)} at a time
                                   </small><br/>
-                                  <small>Total: {item.totalQuantity} tablets (₹{item.totalPrice.toFixed(2)})</small>
+                                  <small>Total: {item.totalQuantity} tablets (Rs.{item.totalPrice.toFixed(2)})</small>
                                   {item.instructions && (
                                     <><br/><small>Instructions: {item.instructions}</small></>
                                   )}
@@ -476,15 +476,15 @@ const PatientManagement = () => {
                       <Card.Body>
                         <div className="d-flex justify-content-between mb-2">
                           <span>Drugs Total:</span>
-                          <span>₹{calculateTotal().drugsTotal.toFixed(2)}</span>
+                          <span>Rs.{calculateTotal().drugsTotal.toFixed(2)}</span>
                         </div>
                         <div className="d-flex justify-content-between mb-2 consultation-fee">
                           <span>Consultation Fee:</span>
-                          <span>₹{calculateTotal().consultationFee.toFixed(2)}</span>
+                          <span>Rs.{calculateTotal().consultationFee.toFixed(2)}</span>
                         </div>
                         <div className="d-flex justify-content-between mb-2 fw-bold">
                           <span>Grand Total:</span>
-                          <span>₹{calculateTotal().grandTotal.toFixed(2)}</span>
+                          <span>Rs.{calculateTotal().grandTotal.toFixed(2)}</span>
                         </div>
                         <Button type="submit" variant="success" className="w-100 mt-3">
                           <i className="fas fa-save me-1"></i> Save Patient Record
