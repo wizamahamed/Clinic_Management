@@ -191,7 +191,7 @@ const Settings = () => {
           <Form onSubmit={saveSettings}>
             <div className="row mb-3">
               <div className="col-md-6">
-                <Form.Label>Doctor Consultation Fee (₹)</Form.Label>
+                <Form.Label>Doctor Consultation Fee (Rs.)</Form.Label>
                 <Form.Control 
                   type="number" 
                   value={consultationFee}
