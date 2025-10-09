@@ -1,124 +1,122 @@
-import { useState, useEffect } from "react";
-import {
-  Row,
-  Col,
-  Card,
-  Tabs,
-  Tab,
-  Form,
-  Button,
-  Table,
-  Alert,
-} from "react-bootstrap";
-import { supabase } from "../supabase";
+import { useState, useEffect } from 'react'
+import { Row, Col, Card, Tabs, Tab, Form, Button, Table, Alert } from 'react-bootstrap'
+import { supabase } from '../supabase'
 
 const PatientManagement = () => {
-  const [patients, setPatients] = useState([]);
-  const [drugs, setDrugs] = useState([]);
-  const [filteredDrugs, setFilteredDrugs] = useState([]);
-  const [currentPrescription, setCurrentPrescription] = useState([]);
-  const [selectedDrug, setSelectedDrug] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
-  const [frequency, setFrequency] = useState(2); // BD by default
-  const [days, setDays] = useState(1);
-  const [quantity, setQuantity] = useState(1);
-  const [instructions, setInstructions] = useState("");
-  const [consultationFee, setConsultationFee] = useState(500);
-  const [alert, setAlert] = useState({
-    show: false,
-    message: "",
-    variant: "success",
-  });
+  const [patients, setPatients] = useState([])
+  const [drugs, setDrugs] = useState([])
+  const [filteredDrugs, setFilteredDrugs] = useState([])
+  const [currentPrescription, setCurrentPrescription] = useState([])
+  const [selectedDrug, setSelectedDrug] = useState('')
+  const [searchTerm, setSearchTerm] = useState('')
+  const [frequency, setFrequency] = useState(2) // BD by default
+  const [days, setDays] = useState(1)
+  const [quantity, setQuantity] = useState(1)
+  const [dose, setDose] = useState('1') // Default to whole tablet
+  const [instructions, setInstructions] = useState('')
+  const [consultationFee, setConsultationFee] = useState(500)
+  const [alert, setAlert] = useState({ show: false, message: '', variant: 'success' })
 
   useEffect(() => {
-    fetchPatients();
-    fetchDrugs();
-    loadConsultationFee();
-  }, []);
+    fetchPatients()
+    fetchDrugs()
+    loadConsultationFee()
+  }, [])
 
   useEffect(() => {
-    filterDrugs();
-  }, [searchTerm, drugs]);
+    filterDrugs()
+  }, [searchTerm, drugs])
 
   const fetchPatients = async () => {
     const { data, error } = await supabase
-      .from("patients")
-      .select("*")
-      .order("created_at", { ascending: false });
-
+      .from('patients')
+      .select('*')
+      .order('created_at', { ascending: false })
+    
     if (!error) {
-      setPatients(data);
+      setPatients(data)
     }
-  };
+  }
 
   const fetchDrugs = async () => {
     const { data, error } = await supabase
-      .from("drugs")
-      .select("*")
-      .order("name");
-
+      .from('drugs')
+      .select('*')
+      .order('name')
+    
     if (!error) {
-      setDrugs(data);
-      setFilteredDrugs(data);
+      setDrugs(data)
+      setFilteredDrugs(data)
     }
-  };
+  }
 
   const filterDrugs = () => {
     if (!searchTerm) {
-      setFilteredDrugs(drugs);
-      return;
+      setFilteredDrugs(drugs)
+      return
     }
-
-    const filtered = drugs.filter((drug) =>
+    
+    const filtered = drugs.filter(drug => 
       drug.name.toLowerCase().includes(searchTerm.toLowerCase())
-    );
-    setFilteredDrugs(filtered);
-  };
+    )
+    setFilteredDrugs(filtered)
+  }
 
   const loadConsultationFee = () => {
-    const savedFee = localStorage.getItem("consultationFee");
+    const savedFee = localStorage.getItem('consultationFee')
     if (savedFee) {
-      setConsultationFee(parseFloat(savedFee));
+      setConsultationFee(parseFloat(savedFee))
     }
-  };
+  }
 
-  const showAlert = (message, variant = "success") => {
-    setAlert({ show: true, message, variant });
-    setTimeout(
-      () => setAlert({ show: false, message: "", variant: "success" }),
-      3000
-    );
-  };
+  const showAlert = (message, variant = 'success') => {
+    setAlert({ show: true, message, variant })
+    setTimeout(() => setAlert({ show: false, message: '', variant: 'success' }), 3000)
+  }
 
+  // Calculate quantity based on dose
   const calculateQuantity = () => {
-    return frequency * days * quantity;
-  };
+    // Convert dose fraction to decimal
+    const doseMultiplier = {
+      '1': 1,      // Whole tablet
+      '1/2': 0.5,  // Half tablet
+      '1/4': 0.25, // Quarter tablet
+      '3/4': 0.75  // Three-quarter tablet
+    }[dose]
+
+    // Calculate total tablets needed
+    const totalTablets = frequency * days * quantity * doseMultiplier
+    
+    // Round to 2 decimal places for display, but keep precise for calculation
+    return {
+      totalTablets: Math.round(totalTablets * 100) / 100,
+      doseMultiplier
+    }
+  }
 
   const addToPrescription = () => {
     if (!selectedDrug) {
-      showAlert("Please select a drug", "danger");
-      return;
+      showAlert('Please select a drug', 'danger')
+      return
     }
 
-    const drug = drugs.find((d) => d.id === parseInt(selectedDrug));
+    const drug = drugs.find(d => d.id === parseInt(selectedDrug))
     if (!drug) {
-      showAlert("Selected drug not found", "danger");
-      return;
+      showAlert('Selected drug not found', 'danger')
+      return
     }
 
-    const totalQuantity = calculateQuantity();
-
-    if (totalQuantity > drug.stock) {
-      showAlert(
-        `Insufficient stock. Available: ${drug.stock}, Required: ${totalQuantity}`,
-        "danger"
-      );
-      return;
+    const { totalTablets, doseMultiplier } = calculateQuantity()
+    
+    // Check stock availability (compare against whole tablets)
+    if (totalTablets > drug.stock) {
+      showAlert(`Insufficient stock. Available: ${drug.stock}, Required: ${totalTablets}`, 'danger')
+      return
     }
 
-    if (currentPrescription.some((item) => item.drugId === drug.id)) {
-      showAlert("This drug is already in the prescription", "danger");
-      return;
+    if (currentPrescription.some(item => item.drugId === drug.id)) {
+      showAlert('This drug is already in the prescription', 'danger')
+      return
     }
 
     const newItem = {
@@ -127,148 +125,153 @@ const PatientManagement = () => {
       frequency,
       days,
       quantityPerTime: quantity,
-      totalQuantity,
+      dose,
+      doseMultiplier,
+      totalQuantity: totalTablets,
       instructions,
       unitPrice: drug.unit_price,
-      totalPrice: totalQuantity * drug.unit_price,
-    };
+      totalPrice: totalTablets * drug.unit_price
+    }
 
-    setCurrentPrescription([...currentPrescription, newItem]);
-    setInstructions("");
-    setSearchTerm("");
-    setSelectedDrug("");
-    showAlert("Drug added to prescription", "success");
-  };
+    setCurrentPrescription([...currentPrescription, newItem])
+    setInstructions('')
+    setSearchTerm('')
+    setSelectedDrug('')
+    showAlert('Drug added to prescription', 'success')
+  }
 
   const removeFromPrescription = (index) => {
-    const newPrescription = [...currentPrescription];
-    newPrescription.splice(index, 1);
-    setCurrentPrescription(newPrescription);
-  };
+    const newPrescription = [...currentPrescription]
+    newPrescription.splice(index, 1)
+    setCurrentPrescription(newPrescription)
+  }
 
   const calculateTotal = () => {
-    const drugsTotal = currentPrescription.reduce(
-      (sum, item) => sum + item.totalPrice,
-      0
-    );
+    const drugsTotal = currentPrescription.reduce((sum, item) => sum + item.totalPrice, 0)
     return {
       drugsTotal,
       consultationFee,
-      grandTotal: drugsTotal + consultationFee,
-    };
-  };
-
-const handleSubmit = async (e) => {
-  e.preventDefault();
-  const formData = new FormData(e.target);
-  const patientData = {
-    name: formData.get('name'),
-    age: parseInt(formData.get('age')),
-    gender: formData.get('gender'),
-    symptoms: formData.get('symptoms'),
-    diagnosis: formData.get('diagnosis')
-  };
-  
-  if (!patientData.name || !patientData.age || !patientData.gender) {
-    showAlert('Please fill in all required patient details', 'danger');
-    return;
+      grandTotal: drugsTotal + consultationFee
+    }
   }
 
-  try {
-    // 1. Save patient details
-    const { data: patient, error: patientError } = await supabase
-      .from('patients')
-      .insert([patientData])
-      .select()
-      .single();
-
-    if (patientError) throw patientError;
-
-    // 2. Save prescription items and update drug stocks
-    if (currentPrescription.length > 0) {
-      for (const item of currentPrescription) {
-        // First, get the current drug stock
-        const { data: drug, error: drugError } = await supabase
-          .from('drugs')
-          .select('stock')
-          .eq('id', item.drugId)
-          .single();
-
-        if (drugError) throw drugError;
-
-        // Save prescription item
-        const { error: prescriptionError } = await supabase
-          .from('prescriptions')
-          .insert({
-            patient_id: patient.id,
-            drug_id: item.drugId,
-            frequency: item.frequency,
-            days: item.days,
-            quantity_per_time: item.quantityPerTime,
-            total_quantity: item.totalQuantity,
-            instructions: item.instructions
-          });
-
-        if (prescriptionError) throw prescriptionError;
-
-        // Update drug stock - FIXED: Get current stock first
-        const newStock = drug.stock - item.totalQuantity;
-        const { error: updateError } = await supabase
-          .from('drugs')
-          .update({ stock: newStock })
-          .eq('id', item.drugId);
-
-        if (updateError) throw updateError;
-      }
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    const formData = new FormData(e.target)
+    const patientData = {
+      name: formData.get('name'),
+      age: parseInt(formData.get('age')),
+      gender: formData.get('gender'),
+      symptoms: formData.get('symptoms'),
+      diagnosis: formData.get('diagnosis')
+    }
+    
+    if (!patientData.name || !patientData.age || !patientData.gender) {
+      showAlert('Please fill in all required patient details', 'danger')
+      return
     }
 
-    // 3. Save billing information
-    const totals = calculateTotal();
-    const { error: billingError } = await supabase
-      .from('bills')
-      .insert({
-        patient_id: patient.id,
-        drugs_total: totals.drugsTotal,
-        consultation_fee: totals.consultationFee,
-        grand_total: totals.grandTotal
-      });
+    try {
+      // 1. Save patient details
+      const { data: patient, error: patientError } = await supabase
+        .from('patients')
+        .insert([patientData])
+        .select()
+        .single()
 
-    if (billingError) throw billingError;
+      if (patientError) throw patientError
 
-    showAlert('Patient record saved successfully!', 'success');
-    
-    // Reset form
-    e.target.reset();
-    setCurrentPrescription([]);
-    setSearchTerm('');
-    setSelectedDrug('');
-    
-    // Reload patients list and drugs (to refresh stock)
-    fetchPatients();
-    fetchDrugs();
+      // 2. Save prescription items and update drug stocks
+      if (currentPrescription.length > 0) {
+        for (const item of currentPrescription) {
+          // First, get the current drug stock
+          const { data: drug, error: drugError } = await supabase
+            .from('drugs')
+            .select('stock')
+            .eq('id', item.drugId)
+            .single()
 
-  } catch (error) {
-    console.error('Error saving patient record:', error);
-    showAlert('Error saving patient record. Please check console for details.', 'danger');
+          if (drugError) throw drugError
+
+          // Save prescription item
+          const { error: prescriptionError } = await supabase
+            .from('prescriptions')
+            .insert({
+              patient_id: patient.id,
+              drug_id: item.drugId,
+              frequency: item.frequency,
+              days: item.days,
+              quantity_per_time: item.quantityPerTime,
+              dose: item.dose,
+              total_quantity: item.totalQuantity,
+              instructions: item.instructions
+            })
+
+          if (prescriptionError) throw prescriptionError
+
+          // Update drug stock
+          const newStock = drug.stock - item.totalQuantity
+          const { error: updateError } = await supabase
+            .from('drugs')
+            .update({ stock: newStock })
+            .eq('id', item.drugId)
+
+          if (updateError) throw updateError
+        }
+      }
+
+      // 3. Save billing information
+      const totals = calculateTotal()
+      const { error: billingError } = await supabase
+        .from('bills')
+        .insert({
+          patient_id: patient.id,
+          drugs_total: totals.drugsTotal,
+          consultation_fee: totals.consultationFee,
+          grand_total: totals.grandTotal
+        })
+
+      if (billingError) throw billingError
+
+      showAlert('Patient record saved successfully!', 'success')
+      
+      // Reset form
+      e.target.reset()
+      setCurrentPrescription([])
+      setSearchTerm('')
+      setSelectedDrug('')
+      setDose('1') // Reset to default dose
+      
+      // Reload patients list and drugs (to refresh stock)
+      fetchPatients()
+      fetchDrugs()
+
+    } catch (error) {
+      console.error('Error saving patient record:', error)
+      showAlert('Error saving patient record. Please check console for details.', 'danger')
+    }
   }
-};
 
   const getFrequencyText = (frequency) => {
-    switch (frequency) {
-      case 1:
-        return "OD (1x/day)";
-      case 2:
-        return "BD (2x/day)";
-      case 3:
-        return "TDS (3x/day)";
-      case 4:
-        return "QDS (4x/day)";
-      case 5:
-        return "5X (5x/day)";
-      default:
-        return `${frequency}x/day`;
+    switch(frequency) {
+      case 1: return 'OD (1x/day)'
+      case 2: return 'BD (2x/day)'
+      case 3: return 'TDS (3x/day)'
+      case 4: return 'QDS (4x/day)'
+      case 5: return '5X (5x/day)'
+      default: return `${frequency}x/day`
     }
-  };
+  }
+
+  const getDoseText = (dose) => {
+    switch(dose) {
+      case '1': return 'Whole tablet'
+      case '1/2': return 'Half tablet'
+      case '1/4': return 'Quarter tablet'
+      case '3/4': return 'Three-quarter tablet'
+      default: return dose
+    }
+  }
 
   return (
     <div>
@@ -336,27 +339,25 @@ const handleSubmit = async (e) => {
                       <Col md={4}>
                         <Form.Label>Available Stock</Form.Label>
                         <div className="form-control-plaintext">
-                          {selectedDrug
-                            ? drugs.find((d) => d.id === parseInt(selectedDrug))
-                                ?.stock || "-"
-                            : "-"}
+                          {selectedDrug ? 
+                            drugs.find(d => d.id === parseInt(selectedDrug))?.stock || '-' 
+                            : '-'}
                         </div>
                       </Col>
                     </Row>
-
+                    
                     {searchTerm && (
                       <div className="mb-3">
                         <Form.Label>Select Drug</Form.Label>
-                        <Form.Select
-                          value={selectedDrug}
+                        <Form.Select 
+                          value={selectedDrug} 
                           onChange={(e) => setSelectedDrug(e.target.value)}
                           size="sm"
                         >
                           <option value="">Select a drug</option>
-                          {filteredDrugs.map((drug) => (
+                          {filteredDrugs.map(drug => (
                             <option key={drug.id} value={drug.id}>
-                              {drug.name} (Stock: {drug.stock}, ₹
-                              {drug.unit_price})
+                              {drug.name} (Stock: {drug.stock}, ₹{drug.unit_price})
                             </option>
                           ))}
                         </Form.Select>
@@ -364,13 +365,11 @@ const handleSubmit = async (e) => {
                     )}
 
                     <Row className="mb-3">
-                      <Col md={4}>
+                      <Col md={3}>
                         <Form.Label>Frequency</Form.Label>
-                        <Form.Select
-                          value={frequency}
-                          onChange={(e) =>
-                            setFrequency(parseInt(e.target.value))
-                          }
+                        <Form.Select 
+                          value={frequency} 
+                          onChange={(e) => setFrequency(parseInt(e.target.value))}
                         >
                           <option value={1}>OD (1x/day)</option>
                           <option value={2}>BD (2x/day)</option>
@@ -379,39 +378,55 @@ const handleSubmit = async (e) => {
                           <option value={5}>5X (5x/day)</option>
                         </Form.Select>
                       </Col>
-                      <Col md={4}>
+                      <Col md={2}>
                         <Form.Label>Days</Form.Label>
-                        <Form.Control
-                          type="number"
-                          value={days}
+                        <Form.Control 
+                          type="number" 
+                          value={days} 
                           onChange={(e) => setDays(parseInt(e.target.value))}
-                          min="1"
+                          min="1" 
                         />
                       </Col>
-                      <Col md={4}>
-                        <Form.Label>Tablets at a time</Form.Label>
-                        <Form.Control
-                          type="number"
-                          value={quantity}
-                          onChange={(e) =>
-                            setQuantity(parseInt(e.target.value))
-                          }
-                          min="1"
+                      <Col md={2}>
+                        <Form.Label>Quantity</Form.Label>
+                        <Form.Control 
+                          type="number" 
+                          value={quantity} 
+                          onChange={(e) => setQuantity(parseInt(e.target.value))}
+                          min="1" 
                         />
+                      </Col>
+                      <Col md={3}>
+                        <Form.Label>Dose</Form.Label>
+                        <Form.Select 
+                          value={dose} 
+                          onChange={(e) => setDose(e.target.value)}
+                        >
+                          <option value="1">Whole (1)</option>
+                          <option value="1/2">Half (1/2)</option>
+                          <option value="1/4">Quarter (1/4)</option>
+                          <option value="3/4">Three-quarter (3/4)</option>
+                        </Form.Select>
+                      </Col>
+                      <Col md={2}>
+                        <Form.Label>Total</Form.Label>
+                        <div className="form-control-plaintext text-center fw-bold">
+                          {calculateQuantity().totalTablets}
+                        </div>
                       </Col>
                     </Row>
                     <Form.Group className="mb-3">
                       <Form.Label>Instructions</Form.Label>
-                      <Form.Control
-                        type="text"
+                      <Form.Control 
+                        type="text" 
                         value={instructions}
                         onChange={(e) => setInstructions(e.target.value)}
-                        placeholder="Additional instructions"
+                        placeholder="Additional instructions" 
                       />
                     </Form.Group>
-                    <Button
-                      variant="primary"
-                      className="w-100"
+                    <Button 
+                      variant="primary" 
+                      className="w-100" 
                       onClick={addToPrescription}
                       type="button"
                     >
@@ -426,37 +441,23 @@ const handleSubmit = async (e) => {
                       <Card.Header>Current Prescription</Card.Header>
                       <Card.Body>
                         {currentPrescription.length === 0 ? (
-                          <p className="text-muted">
-                            No drugs added to prescription
-                          </p>
+                          <p className="text-muted">No drugs added to prescription</p>
                         ) : (
                           currentPrescription.map((item, index) => (
                             <div key={index} className="prescription-item">
                               <div className="d-flex justify-content-between align-items-start">
                                 <div>
-                                  <strong>{item.drugName}</strong>
-                                  <br />
+                                  <strong>{item.drugName}</strong><br/>
                                   <small>
-                                    {getFrequencyText(item.frequency)} for{" "}
-                                    {item.days} days, {item.quantityPerTime}{" "}
-                                    tablet(s) at a time
-                                  </small>
-                                  <br />
-                                  <small>
-                                    Total: {item.totalQuantity} tablets (₹
-                                    {item.totalPrice.toFixed(2)})
-                                  </small>
+                                    {getFrequencyText(item.frequency)} for {item.days} days, {item.quantityPerTime} {getDoseText(item.dose)} at a time
+                                  </small><br/>
+                                  <small>Total: {item.totalQuantity} tablets (₹{item.totalPrice.toFixed(2)})</small>
                                   {item.instructions && (
-                                    <>
-                                      <br />
-                                      <small>
-                                        Instructions: {item.instructions}
-                                      </small>
-                                    </>
+                                    <><br/><small>Instructions: {item.instructions}</small></>
                                   )}
                                 </div>
-                                <Button
-                                  variant="outline-danger"
+                                <Button 
+                                  variant="outline-danger" 
                                   size="sm"
                                   onClick={() => removeFromPrescription(index)}
                                 >
@@ -479,21 +480,14 @@ const handleSubmit = async (e) => {
                         </div>
                         <div className="d-flex justify-content-between mb-2 consultation-fee">
                           <span>Consultation Fee:</span>
-                          <span>
-                            ₹{calculateTotal().consultationFee.toFixed(2)}
-                          </span>
+                          <span>₹{calculateTotal().consultationFee.toFixed(2)}</span>
                         </div>
                         <div className="d-flex justify-content-between mb-2 fw-bold">
                           <span>Grand Total:</span>
                           <span>₹{calculateTotal().grandTotal.toFixed(2)}</span>
                         </div>
-                        <Button
-                          type="submit"
-                          variant="success"
-                          className="w-100 mt-3"
-                        >
-                          <i className="fas fa-save me-1"></i> Save Patient
-                          Record
+                        <Button type="submit" variant="success" className="w-100 mt-3">
+                          <i className="fas fa-save me-1"></i> Save Patient Record
                         </Button>
                       </Card.Body>
                     </Card>
@@ -503,9 +497,9 @@ const handleSubmit = async (e) => {
             </Tab>
             <Tab eventKey="previous" title="Previous Visits">
               <div className="d-flex mb-3">
-                <Form.Control
-                  type="text"
-                  placeholder="Search patients..."
+                <Form.Control 
+                  type="text" 
+                  placeholder="Search patients..." 
                   className="me-2"
                 />
                 <Button variant="outline-secondary">
@@ -523,14 +517,12 @@ const handleSubmit = async (e) => {
                   </tr>
                 </thead>
                 <tbody>
-                  {patients.map((patient) => (
+                  {patients.map(patient => (
                     <tr key={patient.id}>
-                      <td>
-                        {new Date(patient.created_at).toLocaleDateString()}
-                      </td>
+                      <td>{new Date(patient.created_at).toLocaleDateString()}</td>
                       <td>{patient.name}</td>
                       <td>{patient.age}</td>
-                      <td>{patient.diagnosis || "-"}</td>
+                      <td>{patient.diagnosis || '-'}</td>
                       <td>
                         <Button variant="outline-primary" size="sm">
                           <i className="fas fa-eye"></i>
@@ -540,9 +532,7 @@ const handleSubmit = async (e) => {
                   ))}
                   {patients.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="text-center">
-                        No previous patients found
-                      </td>
+                      <td colSpan={5} className="text-center">No previous patients found</td>
                     </tr>
                   )}
                 </tbody>
@@ -552,7 +542,7 @@ const handleSubmit = async (e) => {
         </Card.Header>
       </Card>
     </div>
-  );
-};
+  )
+}
 
-export default PatientManagement;
+export default PatientManagement
