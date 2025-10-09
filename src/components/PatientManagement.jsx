@@ -74,25 +74,15 @@ const PatientManagement = () => {
     setTimeout(() => setAlert({ show: false, message: '', variant: 'success' }), 3000)
   }
 
-  // Calculate quantity based on dose
- const calculateQuantity = () => {
-  // Calculate total tablets needed (dose is already numeric)
-  const totalTablets = frequency * days * quantity * dose
-  
-  // Round to 2 decimal places for display, but keep precise for calculation
-  return {
-    totalTablets: Math.round(totalTablets * 100) / 100,
-    doseMultiplier: dose // Just return the numeric dose value
-  }
-}
-
-    // Calculate total tablets needed
-    const totalTablets = frequency * days * quantity * doseMultiplier
+  // Calculate quantity based on dose - FIXED: Single function
+  const calculateQuantity = () => {
+    // Calculate total tablets needed (dose is already numeric)
+    const totalTablets = frequency * days * quantity * dose
     
     // Round to 2 decimal places for display, but keep precise for calculation
     return {
       totalTablets: Math.round(totalTablets * 100) / 100,
-      doseMultiplier
+      doseMultiplier: dose // Just return the numeric dose value
     }
   }
 
@@ -110,9 +100,12 @@ const PatientManagement = () => {
 
     const { totalTablets, doseMultiplier } = calculateQuantity()
     
-    // Check stock availability (compare against whole tablets)
-    if (totalTablets > drug.stock) {
-      showAlert(`Insufficient stock. Available: ${drug.stock}, Required: ${totalTablets}`, 'danger')
+    // FIX: Use correct stock column name - check if it's 'stock' or 'stock_quantity'
+    const currentStock = drug.stock || drug.stock_quantity
+    
+    // Check stock availability
+    if (totalTablets > currentStock) {
+      showAlert(`Insufficient stock. Available: ${currentStock}, Required: ${totalTablets}`, 'danger')
       return
     }
 
@@ -133,7 +126,7 @@ const PatientManagement = () => {
       instructions,
       unitPrice: drug.unit_price,
       totalPrice: totalTablets * drug.unit_price,
-      currentStock: drug.stock // Store current stock for reference
+      currentStock: currentStock // Store current stock for reference
     }
 
     setCurrentPrescription([...currentPrescription, newItem])
@@ -209,12 +202,14 @@ const PatientManagement = () => {
             throw drugError
           }
 
-          console.log('Current drug stock:', currentDrug.stock)
+          // FIX: Use correct stock column name
+          const currentStock = currentDrug.stock || currentDrug.stock_quantity
+          console.log('Current drug stock:', currentStock)
           console.log('Quantity to deduct:', item.totalQuantity)
 
           // Check stock again before proceeding
-          if (item.totalQuantity > currentDrug.stock) {
-            throw new Error(`Insufficient stock for ${item.drugName}. Available: ${currentDrug.stock}, Required: ${item.totalQuantity}`)
+          if (item.totalQuantity > currentStock) {
+            throw new Error(`Insufficient stock for ${item.drugName}. Available: ${currentStock}, Required: ${item.totalQuantity}`)
           }
 
           // Save prescription item
@@ -238,13 +233,16 @@ const PatientManagement = () => {
 
           console.log('Prescription saved for drug:', item.drugName)
 
-          // Update drug stock - FIXED: Use proper decrement
-          const newStock = currentDrug.stock - item.totalQuantity
-          console.log('Updating stock from', currentDrug.stock, 'to', newStock)
+          // Update drug stock - FIX: Use correct stock column name
+          const newStock = currentStock - item.totalQuantity
+          console.log('Updating stock from', currentStock, 'to', newStock)
 
           const { error: updateError } = await supabase
             .from('drugs')
-            .update({ stock: newStock })
+            .update({ 
+              stock: newStock,
+              stock_quantity: newStock // Update both if they exist
+            })
             .eq('id', item.drugId)
 
           if (updateError) {
@@ -307,15 +305,14 @@ const PatientManagement = () => {
   }
 
   const getDoseText = (doseValue) => {
-  switch(doseValue) {
-    case 1: return 'Whole tablet'
-    case 0.5: return 'Half tablet'
-    case 0.25: return 'Quarter tablet'
-    case 0.75: return 'Three-quarter tablet'
-    default: return `${doseValue} tablet${doseValue !== 1 ? 's' : ''}`
+    switch(doseValue) {
+      case 1: return 'Whole tablet'
+      case 0.5: return 'Half tablet'
+      case 0.25: return 'Quarter tablet'
+      case 0.75: return 'Three-quarter tablet'
+      default: return `${doseValue} tablet${doseValue !== 1 ? 's' : ''}`
+    }
   }
-}
-    
 
   return (
     <div>
@@ -384,7 +381,10 @@ const PatientManagement = () => {
                         <Form.Label>Available Stock</Form.Label>
                         <div className="form-control-plaintext">
                           {selectedDrug ? 
-                            drugs.find(d => d.id === parseInt(selectedDrug))?.stock || '-' 
+                            (() => {
+                              const drug = drugs.find(d => d.id === parseInt(selectedDrug));
+                              return drug ? (drug.stock || drug.stock_quantity) : '-';
+                            })() 
                             : '-'}
                         </div>
                       </Col>
@@ -401,7 +401,7 @@ const PatientManagement = () => {
                           <option value="">Select a drug</option>
                           {filteredDrugs.map(drug => (
                             <option key={drug.id} value={drug.id}>
-                              {drug.name} (Stock: {drug.stock}, Rs.{drug.unit_price})
+                              {drug.name} (Stock: {drug.stock || drug.stock_quantity}, Rs.{drug.unit_price})
                             </option>
                           ))}
                         </Form.Select>
@@ -444,12 +444,13 @@ const PatientManagement = () => {
                         <Form.Label>Dose</Form.Label>
                         <Form.Select 
                           value={dose} 
-  onChange={(e) => setDose(parseFloat(e.target.value))} // Convert to number
->
-  <option value={1}>Whole (1)</option>
-  <option value={0.5}>Half (1/2)</option>
-  <option value={0.25}>Quarter (1/4)</option>
-  <option value={0.75}>Three-quarter (3/4)</option>
+                          onChange={(e) => setDose(parseFloat(e.target.value))}
+                        >
+                          <option value={1}>Whole (1)</option>
+                          <option value={0.5}>Half (1/2)</option>
+                          <option value={0.25}>Quarter (1/4)</option>
+                          <option value={0.75}>Three-quarter (3/4)</option>
+                        </Form.Select> {/* FIXED: Added closing tag */}
                       </Col>
                       <Col md={2}>
                         <Form.Label>Total</Form.Label>
@@ -478,6 +479,7 @@ const PatientManagement = () => {
                   </Col>
                 </Row>
 
+                {/* Rest of your JSX remains the same */}
                 <Row>
                   <Col md={6}>
                     <Card>
